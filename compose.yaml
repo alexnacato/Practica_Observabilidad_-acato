@@ -1,0 +1,40 @@
+services:
+  lgtm:
+    image: grafana/otel-lgtm@sha256:4985d774edb38c05314eb517b929af7464340d8e025e4aff789d395ca74281f1
+    ports:
+      - "3000:3000"
+    volumes:
+      - lgtm-data:/data
+
+  payments:
+    build: .
+    command: uvicorn payments:app --host 0.0.0.0 --port 8000
+    environment:
+      SERVICE_NAME: alexander-payments
+      OTLP_ENDPOINT: http://lgtm:4318
+    ports:
+      - "8002:8000"
+    depends_on:
+      - lgtm
+
+  orders:
+    build: .
+    command: uvicorn orders:app --host 0.0.0.0 --port 8000
+    environment:
+      SERVICE_NAME: alexander-orders
+      OTLP_ENDPOINT: http://lgtm:4318
+      PAYMENTS_URL: http://payments:8000
+    ports:
+      - "8001:8000"
+    depends_on:
+      - payments
+
+  demo:
+    build: .
+    command: python smoke.py
+    depends_on:
+      - orders
+    restart: "no"
+
+volumes:
+  lgtm-data:
